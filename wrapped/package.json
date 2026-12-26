@@ -1,0 +1,39 @@
+{
+  "name": "repost-checker-wrapped",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "stats": "node scripts/write-stats.ts",
+    "test": "node --test 'tests/**/*.test.ts'",
+    "typecheck": "tsc --noEmit",
+    "dev": "remotion studio",
+    "start": "node --env-file-if-exists=.env src/server/main.ts",
+    "video": "node --env-file-if-exists=.env scripts/request-video.ts",
+    "stills": "node scripts/render-stills.ts",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "profiles": "node --env-file-if-exists=.env scripts/write-profiles.ts"
+  },
+  "dependencies": {
+    "@fontsource/bricolage-grotesque": "6.0.0",
+    "@fontsource/noto-color-emoji": "6.0.0",
+    "@google-cloud/storage": "^9.1.0",
+    "@remotion/bundler": "4.0.551",
+    "@remotion/cli": "4.0.551",
+    "@remotion/renderer": "4.0.551",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "remotion": "4.0.551",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "prettier": "^3.10.3",
+    "typescript": "^7.1.2"
+  }
+}

@@ -1,10 +1,13 @@
 mod discord_handler;
 mod repost_checker;
+mod wrapped;
+mod wrapped_handler;
 
 use discord_handler::Handler;
 use repost_checker::RepostChecker;
 use serenity::prelude::*;
 use std::sync::Arc;
+use wrapped::WrappedClient;
 
 #[tokio::main]
 async fn main() {
@@ -19,8 +22,13 @@ async fn main() {
             .await
             .expect("Failed to initialize database"),
     );
+    let wrapped_client = WrappedClient::from_env();
+    if wrapped_client.is_none() {
+        log::info!("WRAPPED_URL and WRAPPED_TOKEN are not set, wrapped videos are disabled");
+    }
+
     let mut client = Client::builder(token, intents)
-        .event_handler(Handler { repost_checker })
+        .event_handler(Handler::new(repost_checker, wrapped_client))
         .await
         .expect("Error creating client");
 

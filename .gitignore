@@ -1,2 +1,7 @@
 repost_checker.db
 /target
+/wrapped/.env
+/wrapped/build
+/wrapped/node_modules
+/wrapped/out
+/wrapped/profiles.json

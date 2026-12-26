@@ -42,5 +42,17 @@ You can react to a repost message by the bot to configure specific domains.
 - `@bot top users` - Show top 5 users by link count
 - `@bot top user-domains` - Show top domains for each user
 - `@bot today` - Show number of links posted today
+- `@bot my wrapped` - Get a video about your year in links
+- `@bot @user wrapped` - Get a video about someone else's year
+- `@bot wrapped` - Get a video about the year for the whole server
+
+## Wrapped
+
+[`wrapped`](wrapped/README.md) is a separate service which turns the stored links
+into a "your year in links" video. The bot sends the links and waits for the video,
+so nothing but the bot has to run next to the database.
+
+Set `WRAPPED_URL` to the address of the service and `WRAPPED_TOKEN` to its
+`RENDER_TOKEN`. The commands are disabled without them.
 
 _[Icon by Magnific - Flaticon](https://www.flaticon.com/free-icons/repost)_

@@ -1,4 +1,6 @@
 use crate::repost_checker::RepostChecker;
+use crate::wrapped::{WrappedClient, WrappedCommand};
+use crate::wrapped_handler::WrappedHandler;
 
 use serenity::async_trait;
 use serenity::builder::CreateMessage;
@@ -8,7 +10,8 @@ use std::sync::Arc;
 
 /// The [`Handler`] implements the Discord trait to listen for messages and reactions.
 pub struct Handler {
-    pub repost_checker: Arc<RepostChecker>,
+    repost_checker: Arc<RepostChecker>,
+    wrapped_handler: WrappedHandler,
 }
 
 #[async_trait]
@@ -34,6 +37,21 @@ impl EventHandler for Handler {
 
         // Guaranteed by the guild_id check above.
         let guild_id = message.guild_id.expect("message must have a guild_id here");
+
+        let bot_id = ctx.cache.current_user().id;
+        if message.mentions.iter().any(|user| user.id == bot_id)
+            && let Some(command) = WrappedCommand::parse(&message.content, bot_id)
+        {
+            if let Err(err) = self
+                .wrapped_handler
+                .handle(&ctx, &message, guild_id, command)
+                .await
+            {
+                log::error!("Failed to send wrapped message: {err:?}");
+            }
+
+            return;
+        }
 
         let messages = self.get_messages_to_send(&ctx, &message, guild_id).await;
 
@@ -81,6 +99,13 @@ impl EventHandler for Handler {
 }
 
 impl Handler {
+    pub fn new(repost_checker: Arc<RepostChecker>, wrapped_client: Option<WrappedClient>) -> Self {
+        Self {
+            wrapped_handler: WrappedHandler::new(repost_checker.clone(), wrapped_client),
+            repost_checker,
+        }
+    }
+
     async fn get_messages_to_send(
         &self,
         ctx: &Context,
@@ -173,6 +198,9 @@ impl Handler {
 - `@bot top users` - Show top 5 users by link count
 - `@bot top user-domains` - Show top domains for each user
 - `@bot today` - Show number of links posted today
+- `@bot my wrapped` - Get a video about your year in links
+- `@bot @user wrapped` - Get a video about someone else's year
+- `@bot wrapped` - Get a video about the year for the whole server
 "#
                 .to_string(),
             );

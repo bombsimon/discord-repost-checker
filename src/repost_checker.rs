@@ -1,4 +1,6 @@
+use crate::wrapped::{Link, LinkHistory};
 use serenity::model::prelude::*;
+
 use sqlx::{Row, SqlitePool, sqlite::SqliteConnectOptions};
 use std::sync::LazyLock;
 
@@ -178,6 +180,32 @@ impl RepostChecker {
         .await?;
 
         Ok(())
+    }
+
+    /// Get every link posted in a guild, together with how hosts should be compared.
+    pub async fn link_history(&self, guild_id: GuildId) -> Result<LinkHistory, sqlx::Error> {
+        // Rows posted before guild_id was tracked can't be attributed, so assume they
+        // belong to this guild.
+        let links = sqlx::query_as::<_, Link>(
+            "SELECT url, user_id, posted_at FROM reposts \
+             WHERE guild_id = ? OR guild_id IS NULL ORDER BY posted_at, rowid",
+        )
+        .bind(guild_id.to_string())
+        .fetch_all(&self.pool)
+        .await?;
+        let ignored_hosts = sqlx::query_scalar("SELECT host FROM ignore_hosts")
+            .fetch_all(&self.pool)
+            .await?;
+        let preserve_full_url_hosts =
+            sqlx::query_scalar("SELECT host FROM preserve_full_url_hosts")
+                .fetch_all(&self.pool)
+                .await?;
+
+        Ok(LinkHistory {
+            links,
+            ignored_hosts,
+            preserve_full_url_hosts,
+        })
     }
 
     pub async fn add_site_to_ignore(&self, content: &str) -> Option<String> {
@@ -679,6 +707,39 @@ mod test {
 
         let result = rc.check_repost(&u, 1u64.into()).await.unwrap();
         assert!(!result.contains("https://discord.com"));
+    }
+
+    #[tokio::test]
+    async fn test_link_history() {
+        let rc = RepostChecker::new_with_url("sqlite::memory:")
+            .await
+            .unwrap();
+        let u1 = url::Url::parse("https://svt.se/1").unwrap();
+        let u2 = url::Url::parse("https://svt.se/2").unwrap();
+
+        rc.add_url(&u1, 123.into(), 1.into(), 7.into(), 1.into())
+            .await
+            .unwrap();
+        rc.add_url(&u2, 456.into(), 1.into(), 8.into(), 1.into())
+            .await
+            .unwrap();
+        sqlx::query("INSERT INTO reposts (url, user_id, posted_at) VALUES (?, ?, ?)")
+            .bind("https://svt.se/old")
+            .bind("789")
+            .bind("2024-01-01 00:00:00")
+            .execute(&rc.pool)
+            .await
+            .unwrap();
+        rc.admin_add_ignore("spam.net").await.unwrap();
+        rc.admin_add_preserve_full_url("youtu.be").await.unwrap();
+
+        let history = rc.link_history(7.into()).await.unwrap();
+        let user_ids: Vec<&str> = history.links.iter().map(|l| l.user_id.as_str()).collect();
+
+        // Oldest first, and nothing from the other guild
+        assert_eq!(user_ids, ["789", "123"]);
+        assert_eq!(history.ignored_hosts, ["spam.net"]);
+        assert_eq!(history.preserve_full_url_hosts, ["youtu.be"]);
     }
 
     #[tokio::test]
